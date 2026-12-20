@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ROYAL X11 — STAFF</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root{--bg:#0e0422;--panel:#170a33;--line:#2d1666;--acc:#7c3aed;--gold:#fbbf24}
+body{background:radial-gradient(circle at 20% 0,#1d0a45 0,var(--bg) 55%);color:#f3eeff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.card{background:linear-gradient(160deg,#1b0c3d,#12062b);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 8px 24px #0006}
+.in{width:100%;background:#0b0319;border:1px solid var(--line);border-radius:12px;padding:10px 12px;color:#fff;outline:none}.in:focus{border-color:var(--acc)}
+.fl{display:grid;gap:4px;font-size:12px;color:#b9a8e6;font-weight:600}
+.btn{background:linear-gradient(135deg,var(--acc),#ff7a45);color:#fff;font-weight:800;border-radius:12px;padding:10px 16px;box-shadow:0 6px 16px #f03a0b44}.btn:active{transform:scale(.97)}
+.btn2{background:#22104a;border:1px solid var(--line);color:#e6dcff;font-weight:700;border-radius:10px;padding:6px 12px;font-size:12px}.btn2.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tag{background:#059669;color:#fff;font-size:9px;font-weight:800;padding:1px 6px;border-radius:99px}
+#nav button{width:100%;display:flex;gap:10px;align-items:center;padding:11px 14px;border-radius:12px;color:#c9bbf0;font-weight:600;text-align:left}
+#nav button:hover{background:#ffffff0d}#nav button.on{background:linear-gradient(135deg,var(--acc),#ff7a45);color:#fff}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:#4b2a99;border-radius:9px}
+</style></head>
+<body class="h-screen flex overflow-hidden">
+<div id="gate" class="fixed inset-0 z-[100] flex items-center justify-center p-4" style="background:var(--bg)"><form id="login" class="card w-full max-w-sm grid gap-3">
+<div class="text-center"><div class="text-3xl font-black tracking-widest" style="color:var(--gold)">ROYAL X11</div><div class="text-xs opacity-60 mt-1">STAFF PANEL</div></div>
+<label class="fl">Email<input id="le" type="email" required class="in"></label><label class="fl">Password<input id="lp" type="password" required class="in"></label>
+<button class="btn">Login</button><p id="lerr" class="text-red-400 text-xs text-center hidden"></p></form></div>
+<aside id="side" class="w-64 shrink-0 fixed lg:static inset-y-0 left-0 z-30 -translate-x-full lg:translate-x-0 transition-transform flex flex-col p-3" style="background:#100528;border-right:1px solid var(--line)">
+<div class="p-3 mb-2"><div class="text-xl font-black tracking-widest" style="color:var(--gold)">ROYAL X11</div><div class="text-[10px] opacity-60 tracking-widest">STAFF PANEL</div></div><nav id="nav" class="flex-1 overflow-y-auto grid gap-1 content-start"></nav></aside>
+<div class="flex-1 flex flex-col min-w-0 h-full"><header class="flex items-center justify-between p-3" style="background:#100528;border-bottom:1px solid var(--line)"><div class="flex items-center gap-3"><button id="burger" class="lg:hidden text-2xl">☰</button><h2 id="title" class="text-lg font-extrabold">…</h2></div><div class="flex items-center gap-2"><span id="who" class="hidden sm:inline text-xs btn2"></span><button id="logout" class="btn2 !text-red-400">Logout</button></div></header>
+<main id="main" class="flex-1 overflow-y-auto p-3 md:p-5 pb-24"></main></div>
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"></div>
+<div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[120] btn pointer-events-none" style="opacity:0;transition:opacity .25s"></div>
+<script type="module">
+const ROLE='staff';
+import {initializeApp,deleteApp} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import {getDatabase,ref,set,push,onValue,remove,update,get} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import {getAuth,signInWithEmailAndPassword,createUserWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+// ONE Firebase project shared by User app + Admin + Staff (same config as the user app)
+const CFG={apiKey:"AIzaSyAzIAoYd6Mz6Y1hzulhs6721I5DIz0g7d4",authDomain:"clash-aura-fd8e3.firebaseapp.com",databaseURL:"https://clash-aura-fd8e3-default-rtdb.firebaseio.com",projectId:"clash-aura-fd8e3",storageBucket:"clash-aura-fd8e3.firebasestorage.app",messagingSenderId:"585816473593",appId:"1:585816473593:web:3f712308ee918c6c70c728"};
+const IMGBB='5b85c151693d335b3c27d8155fffcf69';
+const fb=initializeApp(CFG),db=getDatabase(fb),auth=getAuth(fb);
+const IS_ADMIN=ROLE==='admin';
+const $=i=>document.getElementById(i),v=i=>$(i).value.trim(),N=x=>Number(x)||0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>t?new Date(t).toLocaleString():'-';
+let tt;const toast=m=>{const t=$('toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2800)};
+const subs={};const listen=(k,p,cb)=>{subs[k]&&subs[k]();subs[k]=onValue(ref(db,p),cb,e=>toast('Read error: '+(e.code||e.message)))};
+const stopAll=()=>{for(const k in subs){subs[k]();delete subs[k]}};
+const A={},R={},st={cat:'',filter:'Upcoming',perms:{}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(t&&A[t.dataset.a]){e.preventDefault();Promise.resolve(A[t.dataset.a](t.dataset,t)).catch(x=>toast('Error: '+(x.message||x)))}});
+const view=(title,html)=>{$('title').textContent=title;$('main').innerHTML=html};
+const F=(id,l,val='',type='text',x='')=>`<label class="fl">${l}<input id="${id}" type="${type}" value="${esc(val)}" ${x} class="in"></label>`;
+const T=(id,l,val='',r=3)=>`<label class="fl">${l}<textarea id="${id}" rows="${r}" class="in">${esc(val)}</textarea></label>`;
+const S=(id,l,opts,val)=>`<label class="fl">${l}<select id="${id}" class="in">${opts.map(o=>`<option ${String(o)===String(val)?'selected':''}>${o}</option>`).join('')}</select></label>`;
+const IMG=(id,l,val)=>`<div>${F(id,l,val)}<button type="button" data-a="upload" data-id="${id}" class="btn2 mt-1">📷 Upload image</button></div>`;
+const modal=h=>{$('modal').innerHTML=`<div class="card w-full max-w-sm">${h}</div>`;$('modal').classList.remove('hidden')};
+const closeModal=()=>$('modal').classList.add('hidden');A.close=closeModal;
+A.upload=async d=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=async()=>{if(!f.files[0])return;toast('Uploading...');try{const fd=new FormData();fd.append('image',f.files[0]);const j=await(await fetch('https://api.imgbb.com/1/upload?key='+IMGBB,{method:'POST',body:fd})).json();if(!j.success)throw new Error(j.error?.message||'failed');$(d.id).value=j.data.url;toast('Image uploaded')}catch(e){toast('Upload failed')}};f.click()};
+const stOf=m=>{const s=String(m.status||'upcoming').toLowerCase();return s==='ongoing'||s==='live'?'Ongoing':['result','results','complete','completed'].includes(s)?'Result':s.startsWith('cancel')?'Cancelled':'Upcoming'};
+const players=m=>{const o={};[m.joinedUsers,m.joinedPlayers,m.participants].forEach(src=>src&&typeof src==='object'&&Object.entries(src).forEach(([k,p])=>{if(p&&typeof p==='object')o[k]={...o[k],...p,kills:Math.max(N(o[k]?.kills),N(p.kills)),winning:Math.max(N(o[k]?.winning),N(p.winning))}}));return o};
+const mPath=id=>`matches/${st.cat}/${id}`;
+const go=(n,d)=>{stopAll();$('side').classList.add('-translate-x-full');if(!NAV.find(x=>x.id===n||x.sub?.includes(n))&&n!=='home'){toast('No access');return}(R[n]||R.home)(d);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.id===n||NAV.find(x=>x.id===b.dataset.id)?.sub?.includes(n)))};A.go=d=>go(d.to,d.k);
+// ---------- Add Game (categories = modes) ----------
+R.cats=()=>{view('Add Game / Mode',`<form id="fc" class="card grid gap-3 mb-4">${F('cT','Game / Mode title *')}${F('cS','Sub title (shown in app)')}${IMG('cI','Image URL')}<button class="btn">Add Game</button></form><div id="cl" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>`);
+$('fc').onsubmit=async e=>{e.preventDefault();await push(ref(db,'categories'),{title:v('cT'),subTitle:v('cS')||v('cT'),imageUrl:v('cI')});e.target.reset();toast('Game added')};
+listen('c','categories',s=>{$('cl').innerHTML=s.exists()?Object.entries(s.val()).map(([k,c])=>`<div class="card text-center"><img src="${esc(c.imageUrl)}" class="w-full h-28 object-cover rounded-xl mb-2"><b>${esc(c.title)}</b><div class="text-xs opacity-60">${esc(c.subTitle||'')}</div><button data-a="delcat" data-k="${esc(k)}" data-t="${esc(c.title)}" class="btn2 mt-2 !text-red-400">Delete</button></div>`).join(''):'<p class="opacity-50">No games yet</p>'})};
+A.delcat=async d=>{if(confirm(`Delete "${d.t}" and ALL its matches?`)){await remove(ref(db,'categories/'+d.k));await remove(ref(db,'matches/'+d.t));toast('Deleted')}};
+// ---------- Matches ----------
+R.mcat=()=>{view('Matches — choose game',`<div id="cl" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>`);listen('c','categories',s=>{$('cl').innerHTML=s.exists()?Object.values(s.val()).map(c=>`<button data-a="opencat" data-t="${esc(c.title)}" class="card text-center"><img src="${esc(c.imageUrl)}" class="w-20 h-20 object-cover rounded-full mx-auto mb-2"><b>${esc(c.title)}</b></button>`).join(''):'<p class="opacity-50">Add a game first</p>'})};
+A.opencat=d=>{st.cat=d.t;st.filter='Upcoming';R.mlist()};
+A.filter=d=>{st.filter=d.f;R.mlist()};
+R.mlist=()=>{stopAll();view(st.cat+' Matches',`<div class="flex justify-between mb-3"><button data-a="go" data-to="mcat" class="btn2">← Back</button><button data-a="editm" class="btn">＋ Add Match</button></div><div class="flex gap-2 mb-3 flex-wrap">${['Upcoming','Ongoing','Result','Cancelled'].map(f=>`<button data-a="filter" data-f="${f}" class="btn2 ${f===st.filter?'on':''}">${f}</button>`).join('')}</div><div id="ml" class="grid gap-3"></div>`);
+listen('m','matches/'+st.cat,s=>{const rows=Object.entries(s.val()||{}).filter(([k,m])=>m&&typeof m==='object'&&stOf(m)===st.filter);$('ml').innerHTML=rows.length?rows.map(([k,m])=>{const n=Object.keys(players(m)).length||N(m.currentPlayers),pc=m.slot?Math.min(100,n/m.slot*100):0,b=(a,l,x='')=>`<button data-a="${a}" data-k="${esc(k)}" class="btn2 ${x}">${l}</button>`;
+const acts=st.filter==='Upcoming'?b('editm','Edit')+b('plist','Players')+b('room','Room')+b('setst','Start')+(IS_ADMIN?b('cancelm','Cancel+Refund','!text-amber-400'):''):st.filter==='Ongoing'?b('room','Room')+b('plist','Result Entry')+b('endm','End'):b('plist','View Results');
+return `<div class="card flex gap-3"><img src="${esc(m.imageUrl)}" class="w-24 h-20 object-cover rounded-xl bg-black/30"><div class="flex-1 min-w-0"><div class="flex justify-between"><b class="truncate">${esc(m.matchTitle)}</b>${b('delm','🗑','!text-red-400')}</div><div class="text-xs opacity-60">${fmt(m.scheduledTimestamp||Date.parse(m.matchTime))} · ${esc(m.matchType)} ${esc(m.version||'')}</div><div class="text-xs my-1">Prize ₹${esc(m.totalPrize)} · Fee ₹${esc(m.entryFee)} · Kill ₹${esc(m.perKill)} · ${n}/${esc(m.slot)}</div><div class="h-1.5 bg-white/10 rounded mb-2"><div class="h-1.5 rounded bg-orange-500" style="width:${pc}%"></div></div><div class="flex gap-2 flex-wrap">${acts}</div></div></div>`}).join(''):`<p class="opacity-50 text-center py-8">No ${st.filter} matches</p>`})};
+A.setst=async d=>{await update(ref(db,mPath(d.k)),{status:'Ongoing'});toast('Match started')};
+A.endm=async d=>{if(confirm('End match and move to Results?')){await update(ref(db,mPath(d.k)),{status:'Result'});toast('Match ended')}};
+A.delm=async d=>{if(confirm('Delete this match?')){await remove(ref(db,mPath(d.k)));await remove(ref(db,'roomDetails/'+d.k));toast('Deleted')}};
+A.editm=async d=>{let m={status:'Upcoming',matchType:'Solo',version:'TPP'};if(d.k){m=(await get(ref(db,mPath(d.k)))).val()||m}
+const ts=m.scheduledTimestamp||Date.parse(m.matchTime),loc=/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(m.matchTime||'')?m.matchTime.slice(0,16):ts?new Date(ts-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):'';
+view(d.k?'Edit Match':'Add Match',`<button data-a="go" data-to="mlist" class="btn2 mb-3">← Cancel</button><form id="fm" class="card grid md:grid-cols-2 gap-3">${F('mT','Match title *',m.matchTitle)}${F('mTm','Date & time *',loc,'datetime-local')}${IMG('mI','Banner image URL',m.imageUrl)}${IMG('mL','Logo URL',m.logoUrl)}${F('mY','YouTube live URL',m.ytLiveUrl)}${F('mMap','Map',m.map)}${F('mP','Total prize ₹',m.totalPrize,'number')}${F('mW','Winner prize ₹',m.winningPrize,'number')}${F('mF','Entry fee ₹',m.entryFee,'number')}${F('mK','Per kill ₹',m.perKill,'number')}${F('mS','Total slots',m.slot,'number')}${S('mTy','Type',['Solo','Duo','Squad'],m.matchType)}${S('mV','Version',['TPP','FPP'],m.version)}${S('mSt','Status',['Upcoming','Ongoing','Result','Cancelled'],stOf(m))}<div class="md:col-span-2">${T('mPr','Prizes (one per line, e.g. "1st: 500")',m.prizes)}</div><div class="md:col-span-2">${T('mAb','About match / rules',m.aboutMatch)}</div><button class="btn md:col-span-2">Save Match</button></form>`);
+let busy=false;$('fm').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;try{const data={categoryTitle:st.cat,categoryId:st.cat,matchTitle:v('mT'),matchTime:v('mTm'),scheduledTimestamp:Date.parse(v('mTm'))||0,imageUrl:v('mI'),logoUrl:v('mL'),ytLiveUrl:v('mY'),map:v('mMap'),totalPrize:N(v('mP')),winningPrize:N(v('mW')),entryFee:N(v('mF')),perKill:N(v('mK')),slot:N(v('mS'))||48,matchType:v('mTy'),version:v('mV'),status:v('mSt'),prizes:v('mPr'),aboutMatch:v('mAb')};
+if(d.k)await update(ref(db,mPath(d.k)),data);else await push(ref(db,'matches/'+st.cat),{...data,currentPlayers:0,matchCode:Math.floor(100000+Math.random()*900000),createdAt:Date.now()});toast('Match saved');R.mlist()}finally{busy=false}}};
+A.room=async d=>{const m=(await get(ref(db,mPath(d.k)))).val()||{},rd=(await get(ref(db,'roomDetails/'+d.k))).val()||{};modal(`<h3 class="font-bold mb-3">Room details</h3>${F('rI','Room ID',m.roomId||rd.roomId||'')}<div class="h-2"></div>${F('rP','Password',m.roomPassword||rd.password||'')}<div class="flex gap-2 mt-4"><button data-a="close" class="btn2 flex-1">Cancel</button><button data-a="saveroom" data-k="${esc(d.k)}" class="btn flex-1">Send to players</button></div>`)};
+A.saveroom=async d=>{const roomId=v('rI'),roomPassword=v('rP');await update(ref(db),{['roomDetails/'+d.k]:{roomId,password:roomPassword,cat:st.cat,updatedAt:Date.now()},[mPath(d.k)+'/roomId']:null,[mPath(d.k)+'/roomPassword']:null});closeModal();toast('Room details sent (only joined players can see them)')};
+// ---------- Players / Results ----------
+A.plist=d=>{const k=d.k,ongoing=st.filter==='Ongoing';stopAll();view('Players & Results',`<button data-a="back" class="btn2 mb-3">← Back</button><div class="card"><div class="flex gap-2 mb-3"><input id="ps" placeholder="Search player..." class="in flex-1"><span id="pc" class="btn2"></span></div><div id="pl" class="grid gap-2"></div><div class="flex gap-2 mt-4 flex-wrap"><button id="ba" class="btn2 hidden" data-a="autoprize">Auto: kills × per-kill</button><button id="bs" class="btn hidden flex-1" data-a="saveres" data-k="${esc(k)}">Save results</button>${IS_ADMIN?`<button id="bp" class="btn hidden flex-1 !bg-emerald-600" data-a="pay" data-k="${esc(k)}">Save & pay winners</button>`:''}</div></div>`);
+$('ps').oninput=e=>document.querySelectorAll('.pr').forEach(r=>r.style.display=r.dataset.s.includes(e.target.value.toLowerCase())?'':'none');
+listen('p',mPath(k),s=>{const m=s.val()||{};st.pm=m;const P=Object.entries(players(m)).sort((a,b)=>N(a[1].slot)-N(b[1].slot));$('pc').textContent=P.length+'/'+(m.slot||'?')+' joined';['ba','bs','bp'].forEach(i=>$(i)&&$(i).classList.toggle('hidden',!ongoing));
+$('pl').innerHTML=P.length?P.map(([u,p])=>`<div class="pr card !p-3 flex justify-between items-center gap-2" data-s="${esc((p.gameName+' '+p.username).toLowerCase())}"><div class="min-w-0"><b>#${esc(p.slot)} ${esc(p.gameName||p.username)}</b> ${p.paid?'<span class="tag">PAID</span>':''}<div class="text-xs opacity-60">${esc(p.username||'')} · Team ${esc(p.teamNumber||'-')} ${esc(p.position||'')}</div></div>${ongoing?`<div class="flex gap-2"><label class="text-[10px]">Kills<input type="number" data-u="${esc(u)}" data-f="kills" value="${N(p.kills)}" class="in !w-16 text-center ri"></label><label class="text-[10px]">Win ₹<input type="number" data-u="${esc(u)}" data-f="winning" value="${N(p.winning)}" class="in !w-20 text-center ri"></label></div>`:`<div class="text-sm text-emerald-400">Kills ${N(p.kills)} · ₹${N(p.winning)}</div>`}</div>`).join(''):'<p class="opacity-50 text-center">No players joined</p>'})};
+A.back=()=>R.mlist();
+A.autoprize=()=>{const pk=N(st.pm?.perKill);document.querySelectorAll('.ri[data-f=kills]').forEach(i=>{const w=document.querySelector(`.ri[data-f=winning][data-u="${CSS.escape(i.dataset.u)}"]`);if(w)w.value=N(i.value)*pk});toast('Prize = kills × ₹'+pk)};
+const collect=()=>{const u={},m=st.pm||{};document.querySelectorAll('.ri').forEach(i=>{['joinedUsers','joinedPlayers'].forEach(n=>{if(m[n]?.[i.dataset.u])u[`${n}/${i.dataset.u}/${i.dataset.f}`]=N(i.value)})});return u};
+const saveRes=async k=>{const u=collect(),o={};for(const x in u)o[mPath(k)+'/'+x]=u[x];await update(ref(db),o)};
+A.saveres=async d=>{await saveRes(d.k);toast('Results saved — visible in the user app now')};
+// ---------- Notices & Sliders (CMS) ----------
+const CMS={notices:{perm:'notices',title:'Notices',f:()=>T('x1','Notice text *'),get:()=>({text:v('x1'),date:new Date().toISOString()}),row:x=>esc(x.text||x)},sliderImages:{perm:'sliders',title:'Sliders',f:()=>IMG('x1','Slider image URL *')+F('x2','Link (optional)'),get:()=>({imageUrl:v('x1'),link:v('x2')}),row:x=>`<img src="${esc(x.imageUrl)}" class="h-10 rounded inline mr-2">${esc(x.link||'')}`}};
+const cmsView=t=>{const c=CMS[t];view(c.title,`<form id="fx" class="card grid gap-3 mb-4">${c.f()}<button class="btn">Add</button></form><div id="xl" class="grid gap-2"></div>`);$('fx').onsubmit=async e=>{e.preventDefault();const d=c.get();if(!Object.values(d)[0])return toast('Fill the field');await push(ref(db,t),d);e.target.reset();toast('Added — live in user app')};
+listen('x',t,s=>{$('xl').innerHTML=s.exists()?Object.entries(s.val()).map(([k,x])=>`<div class="card !p-3 flex justify-between items-center"><div class="text-sm truncate">${c.row(x)}</div><button data-a="delx" data-t="${t}" data-k="${esc(k)}" class="btn2 !text-red-400">×</button></div>`).join(''):'<p class="opacity-50">Nothing yet</p>'})};
+R.notices=()=>cmsView('notices');R.sliders=()=>cmsView('sliderImages');
+A.delx=async d=>{if(confirm('Delete?'))await remove(ref(db,d.t+'/'+d.k))};
+// ---------- shell / auth ----------
+const buildNav=()=>{$('nav').innerHTML=NAV.map(n=>`<button data-a="go" data-to="${n.id}" data-id="${n.id}">${n.i} <span>${n.l}</span></button>`).join('')};
+$('burger').onclick=()=>$('side').classList.toggle('-translate-x-full');
+$('logout').onclick=()=>signOut(auth);
+$('login').onsubmit=async e=>{e.preventDefault();$('lerr').classList.add('hidden');try{await signInWithEmailAndPassword(auth,v('le'),$('lp').value)}catch(x){$('lerr').textContent='Invalid email or password';$('lerr').classList.remove('hidden')}};
+
+const ALL=[{id:'cats',i:'🎮',l:'Add Game',p:'addGame'},{id:'mcat',i:'🏟️',l:'Matches',p:'matches',sub:['mlist']},{id:'notices',i:'📢',l:'Notices',p:'notices'},{id:'sliders',i:'🖼️',l:'Sliders',p:'sliders'}];
+let NAV=[],started=false,un=null;
+
+onAuthStateChanged(auth,async u=>{if(un){un();un=null}if(!u){started=false;$('gate').classList.remove('hidden');return}
+try{const s=await get(ref(db,'staff/'+u.uid));if(!s.exists()){$('lerr').textContent='This is not a staff account (or access was removed).';$('lerr').classList.remove('hidden');await signOut(auth);return}
+$('who').textContent=s.val().email||u.email;$('gate').classList.add('hidden');
+un=onValue(ref(db,'staff/'+u.uid),x=>{if(!x.exists()){signOut(auth);return}st.perms=x.val().permissions||{};NAV=ALL.filter(n=>st.perms[n.p]);buildNav();if(!started||!NAV.length){started=true;if(NAV.length)go(NAV[0].id);else{stopAll();view('No access','<p class="opacity-60">No permissions assigned yet. Ask your admin.</p>')}}})}catch(x){$('lerr').textContent='Cannot verify staff: '+x.message;$('lerr').classList.remove('hidden')}});
+
+</script></body></html>

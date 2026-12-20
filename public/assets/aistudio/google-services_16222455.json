@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "201470922222",
+    "firebase_url": "https://royalx11-ff-default-rtdb.firebaseio.com",
+    "project_id": "royalx11-ff",
+    "storage_bucket": "royalx11-ff.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:201470922222:android:123f09efa755bcffc7d2ff",
+        "android_client_info": {
+          "package_name": "com.royalx11"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "201470922222-h68g0t356ot0h9ubdkkuampo3bq91p0q.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAV8QtjwyCdZszdi19mbYGMg_jL2H2usk8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "201470922222-h68g0t356ot0h9ubdkkuampo3bq91p0q.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ROYAL X11 STAFF",
+  "description": "Mobile-first staff management panel for Royal X11 tournaments, matches, rooms, results, notices, and sliders.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
